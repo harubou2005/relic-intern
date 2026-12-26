@@ -14,6 +14,10 @@ AIの「もっともらしいウソ」を **疑う → 調べる → 説明す�
 条件は `src/lib/levels.ts` の `NEED` で変えられます。
 レベル2・3は、APIキーを設定すると本物のAI（Claude）が答えます。キーがないときは `src/data/mock/aiTopics.ts` の台本で動きます。
 
+## 公開する（おためし版）
+
+Netlify でこのリポジトリを読み込むと、`netlify.toml` の設定で公開される。AIは台本で動き、記録は開いた人のブラウザの中だけに残る（端末どうしの同期には Supabase が必要）。
+
 ## AIにつなぐ
 
 1. [Claude Console](https://platform.claude.com/) でAPIキーを作る（有料。使いすぎを防ぐため、利用額の上限も設定する）
