@@ -39,6 +39,10 @@ export default function Notebook() {
                   <h2 className="font-round text-xl font-extrabold leading-loose">
                     <R>{m.title}</R>
                   </h2>
+                  <p className="font-bold leading-loose text-research-deep">
+                    レベル{m.stage}
+                    {a.question && `：「${a.question}」`}
+                  </p>
                 </div>
                 <Hanamaru className="w-16 shrink-0" />
               </div>

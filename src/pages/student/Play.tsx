@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Megaphone } from 'lucide-react'
 import { R } from '@/components/common/Furigana'
 import { Loading, NotFound } from '@/components/common/States'
+import { ChatStep } from '@/components/student/ChatStep'
 import { DoubtStep } from '@/components/student/DoubtStep'
 import { ExplainStep } from '@/components/student/ExplainStep'
 import { ResearchStep } from '@/components/student/ResearchStep'
@@ -66,7 +67,8 @@ export default function Play() {
       </div>
       <StepBar step={attempt.current_step} />
       <div className="mt-6">
-        {step === 'doubt' && <DoubtStep key={attempt.id} mission={mission} attempt={attempt} />}
+        {step === 'doubt' && mission.stage === 3 && <ChatStep key={attempt.id} mission={mission} attempt={attempt} />}
+        {step === 'doubt' && mission.stage !== 3 && <DoubtStep key={attempt.id} mission={mission} attempt={attempt} />}
         {step === 'research' && <ResearchStep key={attempt.id} mission={mission} attempt={attempt} />}
         {step === 'explain' && <ExplainStep key={attempt.id} mission={mission} attempt={attempt} />}
       </div>

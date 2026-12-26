@@ -26,7 +26,7 @@ export function ExplainStep({ mission, attempt }: { mission: Mission; attempt: A
   const segment = mission.segments.find((s) => s.id === main.segment_id)!
   const source = mission.sources.find((s) => s.id === main.evidence_source_id)
   const starters = [
-    { label: '「どこが」', text: `AIは「${plain(segment.text).replace(/。$/, '')}」と言っていたけれど、` },
+    { label: '「どこが」', text: `AIは「${plain(segment.text).replace(/。$/, '')}」と言って${main.verdict === 'right' ? 'いました。' : 'いたけれど、'}` },
     { label: '「{何|なに}で」', text: `「${source ? plain(source.title) : ''}」で調べたら、` },
     { label: '「{本当|ほんとう}は」', text: '本当は、' },
     { label: '「これからは」', text: 'これからは、' },

@@ -1,5 +1,6 @@
 import type { Attempt, Lesson, SchoolClass, Student } from '@/types/domain'
 import type { Repository } from '../repository'
+import { findAskTopic, findReply } from './aiTopics'
 import { ANSWER_KEYS, MISSIONS } from './missions'
 import { advance, buildUpTo, newAttempt, seeded } from './simulate'
 
@@ -7,7 +8,7 @@ import { advance, buildUpTo, newAttempt, seeded } from './simulate'
  * localStorage を簡易DBとして使うモック。
  * storage イベントで別タブにも届くので、児童画面と先生画面を並べて同期を試せる。
  */
-const KEY = 'sore-honto-db-v1'
+const KEY = 'sore-honto-db-v2'
 const CLASS_ID = 'class-5-2'
 /** デモ用：手が止まっている児童（出席番号） */
 const STUCK = [7, 19]
@@ -143,6 +144,8 @@ function patchAttempt(id: string, fn: (a: Attempt) => void, touch = true) {
     if (touch) a.updated_at = now()
   })
 }
+/** AIが考えている間 */
+const thinking = () => new Promise((r) => setTimeout(r, 900))
 const newestFirst = (a: Attempt, b: Attempt) => b.started_at.localeCompare(a.started_at)
 
 export const mockRepository: Repository = {
@@ -160,9 +163,8 @@ export const mockRepository: Repository = {
       const student = must(db.students.find((s) => s.id === studentId), '児童')
       if (!db.joined.includes(studentId)) {
         db.joined.push(studentId)
-        // デモで選んだ児童は、進行中の授業を最初から体験できるようにする
-        const live = db.lessons.find((l) => l.status === 'live')
-        db.attempts = db.attempts.filter((a) => !(a.student_id === studentId && a.lesson_id === live?.id))
+        // デモで選んだ児童は、レベル1の最初から体験できるようにする
+        db.attempts = db.attempts.filter((a) => a.student_id !== studentId)
       }
       return student
     })
@@ -237,6 +239,46 @@ export const mockRepository: Repository = {
       db.attempts.push(a)
       return a
     })
+  },
+  async askQuestion(studentId, question) {
+    await thinking()
+    const topic = findAskTopic(question)
+    if (!topic) return null
+    return mutate((db) => {
+      const seen = db.attempts.filter((a) => a.student_id === studentId).map((a) => a.mission_id)
+      const versions = MISSIONS.filter((m) => m.stage === 2 && m.topic_id === topic)
+      const fresh = versions.filter((m) => !seen.includes(m.id))
+      const pool = fresh.length ? fresh : versions
+      // 正しい答えとまちがいのある答えが、だいたい半分ずつ出るようにする
+      const ok = pool.find((m) => m.id.endsWith('-ok'))
+      const ng = pool.filter((m) => m !== ok)
+      const mission = ok && (!ng.length || Math.random() < 0.5) ? ok : ng[Math.floor(Math.random() * ng.length)]
+      const a = { ...newAttempt(newId(), studentId, mission.id, null, now()), question }
+      db.attempts.push(a)
+      return a
+    })
+  },
+  async startChat(studentId, topicId) {
+    return mutate((db) => {
+      const versions = MISSIONS.filter((m) => m.stage === 3 && m.topic_id === topicId)
+      const mine = db.attempts.filter((a) => a.student_id === studentId && versions.some((m) => m.id === a.mission_id))
+      const open = mine.find((a) => a.current_step !== 'done')
+      if (open) return open
+      const fresh = versions.filter((m) => !mine.some((a) => a.mission_id === m.id))
+      const pool = fresh.length ? fresh : versions
+      const a = newAttempt(newId(), studentId, pool[Math.floor(Math.random() * pool.length)].id, null, now())
+      db.attempts.push(a)
+      return a
+    })
+  },
+  async sendChat(id, text) {
+    await thinking()
+    const a = must(read().attempts.find((x) => x.id === id), '記録')
+    const mission = MISSIONS.find((m) => m.id === a.mission_id)!
+    const reply = findReply(mission, text, a.chat.map((c) => c.segment_id))
+    if (!reply) return false
+    patchAttempt(id, (x) => void x.chat.push({ segment_id: reply.id, text }))
+    return true
   },
   async saveDoubts(id, doubts) {
     patchAttempt(id, (a) => void (a.doubts = doubts))

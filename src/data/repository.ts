@@ -37,6 +37,12 @@ export interface Repository {
   /** 続きがあれば再開し、なければ新しく作る */
   openAttempt(studentId: string, missionId: string): Promise<Attempt>
   retryAttempt(attemptId: string): Promise<Attempt>
+  /** レベル2：自分の質問をAIに聞く。答えられない話題なら null */
+  askQuestion(studentId: string, question: string): Promise<Attempt | null>
+  /** レベル3：話題を選んで会話を始める。とちゅうの会話があれば再開する */
+  startChat(studentId: string, topicId: string): Promise<Attempt>
+  /** レベル3：AIに話しかける。返事ができなければ false */
+  sendChat(attemptId: string, text: string): Promise<boolean>
   saveDoubts(attemptId: string, doubts: Doubt[]): Promise<void>
   recordSourceView(attemptId: string, sourceId: string): Promise<void>
   setStep(attemptId: string, step: Step): Promise<void>

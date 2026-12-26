@@ -20,9 +20,9 @@ export default function Missions() {
   return (
     <div>
       <h1 className="text-2xl font-bold">教材</h1>
-      <p className="mt-1 text-muted-foreground">どの教材も45分（1コマ）で進められます。</p>
+      <p className="mt-1 text-muted-foreground">レベル1のクイズ教材です。どれも45分（1コマ）で進められます。レベル2・3は児童が自分で進め、「児童の記録」に残ります。</p>
       <ul className="mt-6 divide-y rounded-xl border bg-white">
-        {d.missions.map((m) => {
+        {d.missions.filter((m) => m.stage === 1).map((m) => {
           const used = d.lessons.some((l) => l.mission_id === m.id && l.status === 'finished')
           const isLive = d.live?.mission_id === m.id
           return (

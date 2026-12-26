@@ -25,6 +25,19 @@ export function ProcessView({ attempt, mission, answer }: { attempt: Attempt; mi
 
   return (
     <div className="grid gap-6">
+      {attempt.chat.length > 0 && (
+        <details className="rounded-lg border p-3">
+          <summary className="cursor-pointer font-bold">AIとの会話を見る</summary>
+          <dl className="mt-3 grid gap-3">
+            {attempt.chat.map((c) => (
+              <div key={c.segment_id}>
+                <dt className="font-bold">児童：{c.text}</dt>
+                <dd className="mt-0.5 leading-relaxed">AI：{plain(mission.segments.find((s) => s.id === c.segment_id)!.text)}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
       <Block color="bg-doubt" title="どこを疑ったか">
         {attempt.doubts.length === 0 && <None />}
         <ul className="grid gap-2">

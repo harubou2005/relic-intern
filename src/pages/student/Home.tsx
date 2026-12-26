@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, BookMarked, Star } from 'lucide-react'
+import { ArrowRight, BookMarked, Lock, Star } from 'lucide-react'
 import { R } from '@/components/common/Furigana'
 import { Hanamaru } from '@/components/common/Hanamaru'
 import { Mottomo } from '@/components/common/Mottomo'
@@ -7,6 +7,9 @@ import { Loading } from '@/components/common/States'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useLessons, useMissions, useStudentAttempts } from '@/hooks/queries'
+import { STAGES } from '@/lib/labels'
+import { levelProgress, NEED } from '@/lib/levels'
+import { cn } from '@/lib/utils'
 import { useSession } from '@/store/session'
 import type { Attempt } from '@/types/domain'
 
@@ -27,9 +30,10 @@ export default function StudentHome() {
   const live = lessons.find((l) => l.status === 'live')
   const today = missions.find((m) => m.id === live?.mission_id)
   const todays = attempts.find((a) => a.lesson_id === live?.id)
-  const others = missions.filter((m) => m.id !== today?.id)
+  const others = missions.filter((m) => m.stage === 1 && m.id !== today?.id)
   const latest = (id: string) => attempts.find((a) => a.mission_id === id)
-  const cleared = new Set(attempts.filter((a) => a.current_step === 'done').map((a) => a.mission_id)).size
+  const p = levelProgress(attempts, missions)
+  const cleared = attempts.filter((a) => a.current_step === 'done').length
 
   return (
     <div className="grid gap-10">
@@ -70,13 +74,14 @@ export default function StudentHome() {
       <section>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-round text-2xl font-extrabold leading-relaxed">
-            <R>{'ほかのミッション'}</R>
+            <span className="mr-2 rounded-lg bg-doubt px-3 py-1 text-lg text-white">レベル1</span>
+            <R>{STAGES[1]}</R>
           </h2>
           <Button asChild variant="paper">
             <Link to="/play/notebook">
               <BookMarked />
               <span>
-                <R>{`{見|み}ぬきノート（${cleared}こ クリア）`}</R>
+                <R>{`{見|み}ぬきノート（${cleared}）`}</R>
               </span>
             </Link>
           </Button>
@@ -118,7 +123,63 @@ export default function StudentHome() {
             )
           })}
         </ul>
+        <p className="mt-4 text-lg font-bold leading-loose">
+          <R>
+            {p.level2
+              ? `${p.c1}{問|もん}クリア！ レベル2がひらいているよ。`
+              : `あと${NEED.level2 - p.c1}{問|もん}クリアで、レベル2がひらくよ。`}
+          </R>
+        </p>
       </section>
+
+      <section className="grid gap-5 md:grid-cols-2">
+        <LevelCard
+          stage={2}
+          open={p.level2}
+          to="/play/ask"
+          color="bg-research"
+          text="{自分|じぶん}で{質問|しつもん}を{作|つく}って、モットモの{答|こた}えが{正|ただ}しいかたしかめる"
+          lock={`レベル1を${NEED.level2}{問|もん}クリアするとひらくよ`}
+        />
+        <LevelCard
+          stage={3}
+          open={p.level3}
+          to="/play/chat"
+          color="bg-explain"
+          text="モットモと{会話|かいわ}しながら、どこかにまざるまちがいを{見|み}つける"
+          lock={`レベル2を${NEED.level3}{回|かい}クリアするとひらくよ`}
+        />
+      </section>
+    </div>
+  )
+}
+
+function LevelCard(props: { stage: 2 | 3; open: boolean; to: string; color: string; text: string; lock: string }) {
+  const { stage, open, to, color, text, lock } = props
+  return (
+    <div className={cn('flex flex-col items-start rounded-3xl p-6 sm:p-7', open ? `${color} text-white` : 'border-2 border-dashed border-ink/30 bg-white')}>
+      <p className="flex items-center gap-2 font-round text-lg font-extrabold">
+        {!open && <Lock className="size-5" />}
+        レベル{stage}
+      </p>
+      <h2 className="mt-1 font-round text-2xl font-extrabold leading-loose">
+        <R>{STAGES[stage]}</R>
+      </h2>
+      <p className="mb-4 flex-1 text-lg leading-loose">
+        <R>{text}</R>
+      </p>
+      {open ? (
+        <Button asChild variant="paper" size="xl">
+          <Link to={to}>
+            ちょうせんする
+            <ArrowRight />
+          </Link>
+        </Button>
+      ) : (
+        <p className="font-bold leading-loose">
+          <R>{lock}</R>
+        </p>
+      )}
     </div>
   )
 }

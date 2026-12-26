@@ -39,6 +39,8 @@ export interface MissionSegment {
   id: string
   mission_id: string
   position: number
+  /** レベル3：この返事を引き出す質問の例。レベル1・2では null */
+  prompt: string | null
   text: string
 }
 
@@ -56,6 +58,11 @@ export interface Mission {
   id: string
   title: string
   subject: string
+  /** 学習レベル。1=クイズ / 2=自分の質問をAIに聞く / 3=AIと会話する */
+  stage: 1 | 2 | 3
+  /** 同じ話題で内容がちがう版をまとめるID */
+  topic_id: string
+  /** 問題のむずかしさ */
   level: 1 | 2 | 3
   aim: string
   question: string
@@ -126,6 +133,12 @@ export interface Evaluation {
   evaluated_at: string
 }
 
+/** chat_messages：レベル3で児童が送った質問と、それに答えた文 */
+export interface ChatTurn {
+  segment_id: string
+  text: string
+}
+
 /** attempts：児童1人 × ミッション1回分の思考ログ */
 export interface Attempt {
   id: string
@@ -136,6 +149,9 @@ export interface Attempt {
   current_step: Step
   started_at: string
   updated_at: string
+  /** レベル2で児童が入力した質問 */
+  question: string | null
+  chat: ChatTurn[]
   doubts: Doubt[]
   source_views: SourceView[]
   explanation: Explanation | null

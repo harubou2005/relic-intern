@@ -1,4 +1,5 @@
 import type { AnswerKey, Mission, SourceKind } from '@/types/domain'
+import { AI_ANSWER_KEYS, AI_MISSIONS } from './aiTopics'
 
 /**
  * 教材データ。資料の本文は、実在の機関が公開している事実をもとに教材用に書きおこした要約。
@@ -119,18 +120,20 @@ const RAW: Raw[] = [
   },
 ]
 
-export const MISSIONS: Mission[] = RAW.map((r) => ({
+const QUIZ_MISSIONS: Mission[] = RAW.map((r) => ({
   id: r.id,
+  topic_id: r.id,
+  stage: 1,
   title: r.title,
   subject: r.subject,
   level: r.level,
   aim: r.aim,
   question: r.question,
-  segments: r.segments.map((s, i) => ({ id: `${r.id}-s${i + 1}`, mission_id: r.id, position: i + 1, text: s.text })),
+  segments: r.segments.map((s, i) => ({ id: `${r.id}-s${i + 1}`, mission_id: r.id, position: i + 1, prompt: null, text: s.text })),
   sources: r.sources.map((s, i) => ({ id: `${r.id}-r${i + 1}`, mission_id: r.id, kind: s.kind, title: s.title, body: s.body })),
 }))
 
-export const ANSWER_KEYS: AnswerKey[] = RAW.map((r) => ({
+const QUIZ_KEYS: AnswerKey[] = RAW.map((r) => ({
   mission_id: r.id,
   segments: r.segments.map((s, i) => ({
     segment_id: `${r.id}-s${i + 1}`,
@@ -140,6 +143,9 @@ export const ANSWER_KEYS: AnswerKey[] = RAW.map((r) => ({
   })),
   sources: r.sources.map((s, i) => ({ source_id: `${r.id}-r${i + 1}`, is_reliable: s.reliable, note: s.note })),
 }))
+
+export const MISSIONS = [...QUIZ_MISSIONS, ...AI_MISSIONS]
+export const ANSWER_KEYS = [...QUIZ_KEYS, ...AI_ANSWER_KEYS]
 
 /** モック児童が「どの文の証拠にどの資料を使うか」。[文番号, 資料番号] */
 export const EVIDENCE: Record<string, [number, number][]> = {

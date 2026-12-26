@@ -24,7 +24,7 @@ export function stars(a: Attempt, key: AnswerKey) {
   const errs = errorIds(key)
   const found = foundErrors(a, key)
   const doubtedAll = a.doubts.length === key.segments.length
-  const doubt = found === errs.length && !doubtedAll ? 3 : found > 0 ? 2 : 1
+  const doubt = found === errs.length && !doubtedAll ? 3 : found > 0 || !errs.length ? 2 : 1
 
   const verdictsRight = a.doubts.every((d) =>
     errs.includes(d.segment_id) ? d.verdict === 'wrong' : d.verdict === 'right',

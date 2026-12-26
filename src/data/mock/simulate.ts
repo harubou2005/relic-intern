@@ -95,6 +95,8 @@ export function newAttempt(id: string, studentId: string, missionId: string, les
     current_step: 'doubt',
     started_at: at,
     updated_at: at,
+    question: null,
+    chat: [],
     doubts: [],
     source_views: [],
     explanation: null,

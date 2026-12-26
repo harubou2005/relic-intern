@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Label, Switch } from '@/components/ui/form-controls'
 import { useStudentName, useTeacherData } from '@/hooks/useTeacherData'
 import { downloadEvaluationCsv } from '@/lib/csv'
+import { levelProgress } from '@/lib/levels'
 import { plain } from '@/lib/furigana'
 import { STEPS } from '@/lib/labels'
 
@@ -18,6 +19,10 @@ export default function Students() {
 
   const lessons = [...d.lessons].reverse()
   const find = (sid: string, lid: string) => d.attempts.find((a) => a.student_id === sid && a.lesson_id === lid)
+  const advanced = (sid: string) => {
+    const p = levelProgress(d.attempts.filter((a) => a.student_id === sid), d.missions)
+    return p.c2 + p.c3 ? `質問${p.c2}回・会話${p.c3}回` : '—'
+  }
   const rows = d.students.filter(
     (s) =>
       !onlyWaiting || lessons.some((l) => {
@@ -63,6 +68,7 @@ export default function Students() {
                     {plain(d.mission(l.mission_id).title)}
                   </th>
                 ))}
+                <th scope="col" className="px-4 py-3">レベル2・3</th>
               </tr>
             </thead>
             <tbody>
@@ -90,6 +96,7 @@ export default function Students() {
                       </td>
                     )
                   })}
+                  <td className="whitespace-nowrap px-4 py-1 text-sm">{advanced(s.id)}</td>
                 </tr>
               ))}
             </tbody>

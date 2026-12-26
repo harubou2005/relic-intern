@@ -8,6 +8,8 @@ import StudentLayout from '@/layouts/StudentLayout'
 import Landing from '@/pages/Landing'
 import Join from '@/pages/student/Join'
 import StudentHome from '@/pages/student/Home'
+import Ask from '@/pages/student/Ask'
+import ChatTopics from '@/pages/student/ChatTopics'
 import Play from '@/pages/student/Play'
 import Result from '@/pages/student/Result'
 import Notebook from '@/pages/student/Notebook'
@@ -45,6 +47,8 @@ export default function App() {
             <Route path="/play" element={<StudentLayout />}>
               <Route index element={<StudentHome />} />
               <Route path="notebook" element={<Notebook />} />
+              <Route path="ask" element={<Ask />} />
+              <Route path="chat" element={<ChatTopics />} />
               <Route path=":missionId" element={<Play />} />
               <Route path=":missionId/result" element={<Result />} />
             </Route>

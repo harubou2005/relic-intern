@@ -3,6 +3,17 @@
 AIの「もっともらしいウソ」を **疑う → 調べる → 説明する** の3ステップで見抜く、小学生向けのWeb教材です。
 先生用の画面には、クラス全員の思考プロセスがリアルタイムに集まり、45分授業の進行・ふり返り・観点別評価に使えます。
 
+## 3つのレベル
+
+| レベル | 内容 | ひらく条件 |
+| --- | --- | --- |
+| 1 | 用意されたクイズでまちがいを見ぬく | 最初から |
+| 2 | 自分で質問を作り、AIの答え（正しいことも、まちがいのこともある）を確かめる | レベル1を2問クリア |
+| 3 | AIと会話し、どこかに1つまざるまちがいを見つけて調べる | レベル2を1回クリア |
+
+条件は `src/lib/levels.ts` の `NEED` で変えられます。
+レベル2・3の返事は、まだ本物のAIではなく `src/data/mock/aiTopics.ts` の台本です（質問の言葉から話題を選びます）。
+
 現在は UI のみの体験版です。データはモックで、ブラウザの localStorage に保存されます。
 
 ## 動かし方
@@ -40,6 +51,8 @@ npm run dev
 /                               トップ（体験つきの紹介、児童・先生の入口）
 ├─ /join                        クラスコード入力 → 番号を選ぶ
 ├─ /play                        ミッションえらび（今日の授業 + 自主学習）
+│  ├─ /play/ask                 レベル2：自分の質問をAIに聞く
+│  ├─ /play/chat                レベル3：会話の話題をえらぶ
 │  ├─ /play/:missionId          疑う → 調べる → 説明する
 │  ├─ /play/:missionId/result   結果・答え合わせ
 │  └─ /play/notebook            見ぬきノート（自分の説明、先生のコメント）
@@ -72,6 +85,7 @@ src/
 2. `Repository` を満たす `supabaseRepository` を作り、`data/index.ts` で差し替える（`subscribe` は Realtime の `postgres_changes`）
 3. `store/session.ts` の `studentId` / `teacherSignedIn` / `TEACHER_CLASS_ID` を Supabase Auth のセッションに置き換える
 4. `TeacherLayout.tsx` の `startClassroomDemo` と `resetDemo`、`data/mock/` を外す
+5. 本物のAIにつなぐ場合は、`askQuestion` / `startChat` / `sendChat` から Edge Function を呼び、返事と正解データを `missions` などに保存する（会話は `chat_messages`）。APIキーはブラウザに置かない
 
 RLS で必ず守ること：
 

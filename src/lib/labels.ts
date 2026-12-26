@@ -35,6 +35,13 @@ export const STEPS: Record<Step, string> = {
   done: '提出済み',
 }
 
+/** 学習レベルの名前 */
+export const STAGES: Record<1 | 2 | 3, string> = {
+  1: 'クイズで{見|み}ぬく',
+  2: '{自分|じぶん}の{質問|しつもん}をたしかめる',
+  3: '{会話|かいわ}の{中|なか}で{見|み}ぬく',
+}
+
 export interface PhaseInfo {
   id: LessonPhase
   label: string

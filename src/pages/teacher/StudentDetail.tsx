@@ -57,8 +57,9 @@ export default function StudentDetail() {
             <header className="mb-5 border-b pb-4">
               <h2 className="text-xl font-bold">{plain(d.mission(a.mission_id).title)}</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                {new Date(a.started_at).toLocaleDateString('ja-JP')}・{a.lesson_id ? '授業' : '自主学習'}・{STEPS[a.current_step]}
+                {new Date(a.started_at).toLocaleDateString('ja-JP')}・{a.lesson_id ? '授業' : '自主学習'}・レベル{d.mission(a.mission_id).stage}・{STEPS[a.current_step]}
               </p>
+              {a.question && <p className="mt-2 font-bold">児童の質問：「{a.question}」</p>}
             </header>
             <div className="grid gap-8 xl:grid-cols-[3fr_2fr] xl:items-start">
               <ProcessView attempt={a} mission={d.mission(a.mission_id)} answer={d.key(a.mission_id)} />
