@@ -28,7 +28,7 @@ npm run dev
 | ビルド | Vite 6（Bolt でそのまま動く構成） |
 | スタイル | Tailwind CSS 3 |
 | UI部品 | shadcn/ui 方式（Radix UI）、lucide-react、sonner |
-| ルーティング | React Router 6 |
+| ルーティング | React Router 7 |
 | サーバーデータ | TanStack Query 5 |
 | 端末ごとの状態 | Zustand 5（ログイン中の児童、ふりがな、電子黒板モード） |
 | フォント | BIZ UDPゴシック、M PLUS Rounded 1c（アプリに同梱。外部通信なし） |
