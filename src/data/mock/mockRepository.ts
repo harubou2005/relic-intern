@@ -1,4 +1,8 @@
-import type { Attempt, Lesson, SchoolClass, Student } from '@/types/domain'
+import { plain } from '@/lib/furigana'
+import { CHAT_TURNS } from '@/lib/levels'
+import type { AnswerKey, Attempt, Lesson, Mission, SchoolClass, Student } from '@/types/domain'
+import { callAi, isAiReady } from '../ai/client'
+import type { Statement } from '../ai/contract'
 import type { Repository } from '../repository'
 import { findAskTopic, findReply } from './aiTopics'
 import { ANSWER_KEYS, MISSIONS } from './missions'
@@ -8,7 +12,7 @@ import { advance, buildUpTo, newAttempt, seeded } from './simulate'
  * localStorage を簡易DBとして使うモック。
  * storage イベントで別タブにも届くので、児童画面と先生画面を並べて同期を試せる。
  */
-const KEY = 'sore-honto-db-v2'
+const KEY = 'sore-honto-db-v3'
 const CLASS_ID = 'class-5-2'
 /** デモ用：手が止まっている児童（出席番号） */
 const STUCK = [7, 19]
@@ -18,6 +22,9 @@ interface Db {
   students: Student[]
   lessons: Lesson[]
   attempts: Attempt[]
+  /** 児童の入力からAIが作った教材と正解 */
+  missions: Mission[]
+  keys: AnswerKey[]
   /** 実際に人が操作している児童。自動進行の対象外にする */
   joined: string[]
 }
@@ -97,6 +104,8 @@ function seed(): Db {
     students,
     lessons,
     attempts,
+    missions: [],
+    keys: [],
     joined: [],
   }
 }
@@ -148,7 +157,87 @@ function patchAttempt(id: string, fn: (a: Attempt) => void, touch = true) {
 const thinking = () => new Promise((r) => setTimeout(r, 900))
 const newestFirst = (a: Attempt, b: Attempt) => b.started_at.localeCompare(a.started_at)
 
-export const mockRepository: Repository = {
+const SORRY = 'ごめんなさい、それはまだ{答|こた}えられません。{下|した}の{例|れい}から{聞|き}いてみてね。'
+const allMissions = (db: Db) => [...MISSIONS, ...db.missions]
+const preparing = new Map<string, Promise<void>>()
+
+const draftAnswer = (segment_id: string, s: Statement) => ({
+  segment_id,
+  is_error: s.is_error,
+  truth: s.is_error ? s.truth : null,
+  explanation: '',
+})
+
+/** AIが作った答えを、教材と正解データとして保存し、取り組みを始める */
+function addGenerated(
+  studentId: string,
+  g: { stage: 2 | 3; title: string; subject: string; question: string | null; sentences: Statement[]; suggestions?: string[] },
+) {
+  return mutate((db) => {
+    const id = `ai-${newId()}`
+    const segments = g.sentences.map((s, i) => ({
+      id: `${id}-s${i + 1}`,
+      mission_id: id,
+      position: i + 1,
+      prompt: null,
+      text: s.text,
+    }))
+    db.missions.push({
+      id,
+      topic_id: id,
+      stage: g.stage,
+      generated: true,
+      title: g.title,
+      subject: g.subject,
+      level: g.stage,
+      aim: '',
+      question: g.question ?? g.title,
+      segments,
+      sources: [],
+    })
+    db.keys.push({ mission_id: id, segments: segments.map((s, i) => draftAnswer(s.id, g.sentences[i])), sources: [] })
+    const a = {
+      ...newAttempt(newId(), studentId, id, null, now()),
+      question: g.question,
+      suggestions: (g.suggestions ?? []).slice(0, 3),
+    }
+    db.attempts.push(a)
+    return a
+  })
+}
+
+async function collectSources(missionId: string) {
+  const db = read()
+  const mission = must(db.missions.find((m) => m.id === missionId), '教材')
+  const key = must(db.keys.find((k) => k.mission_id === missionId), '答え')
+  const r = await callAi({
+    type: 'research',
+    topic: plain(mission.title),
+    statements: mission.segments.map((s, i) => ({
+      text: s.text,
+      is_error: key.segments[i].is_error,
+      truth: key.segments[i].truth,
+    })),
+  })
+  mutate((d) => {
+    const m = d.missions.find((x) => x.id === missionId)
+    const k = d.keys.find((x) => x.mission_id === missionId)
+    if (!m || !k) return
+    m.sources = r.sources.map((s, i) => ({
+      id: `${missionId}-r${i + 1}`,
+      mission_id: missionId,
+      kind: s.kind,
+      title: s.title,
+      body: s.body,
+      url: s.url,
+    }))
+    // 検索で確かめた結果を、最終的な正解にする
+    k.segments = m.segments.map((s, i) => ({ segment_id: s.id, ...r.checks[i] }))
+    k.sources = r.sources.map((s, i) => ({ source_id: `${missionId}-r${i + 1}`, is_reliable: s.is_reliable, note: s.note }))
+  })
+}
+
+const repo: Repository = {
   async findClassByCode(code) {
     return read().classes.find((c) => c.join_code === code) ?? null
   },
@@ -171,10 +260,10 @@ export const mockRepository: Repository = {
   },
 
   async listMissions() {
-    return MISSIONS
+    return allMissions(read())
   },
   async listAnswerKeys() {
-    return ANSWER_KEYS
+    return [...ANSWER_KEYS, ...read().keys]
   },
 
   async listLessons(classId) {
@@ -240,11 +329,20 @@ export const mockRepository: Repository = {
       return a
     })
   },
+  isAiReady,
   async askQuestion(studentId, question) {
+    if (await isAiReady()) {
+      const r = await callAi({ type: 'ask', question })
+      if (!r.ok || !r.sentences.length) return { attempt: null, message: r.message || SORRY }
+      const attempt = addGenerated(studentId, { stage: 2, title: r.title, subject: r.subject, question, sentences: r.sentences })
+      // 児童が答えを読んでいる間に、資料を先に集めておく
+      void repo.prepareSources(attempt.id).catch(() => undefined)
+      return { attempt, message: null }
+    }
     await thinking()
     const topic = findAskTopic(question)
-    if (!topic) return null
-    return mutate((db) => {
+    if (!topic) return { attempt: null, message: SORRY }
+    const attempt = mutate((db) => {
       const seen = db.attempts.filter((a) => a.student_id === studentId).map((a) => a.mission_id)
       const versions = MISSIONS.filter((m) => m.stage === 2 && m.topic_id === topic)
       const fresh = versions.filter((m) => !seen.includes(m.id))
@@ -257,28 +355,93 @@ export const mockRepository: Repository = {
       db.attempts.push(a)
       return a
     })
+    return { attempt, message: null }
   },
-  async startChat(studentId, topicId) {
-    return mutate((db) => {
-      const versions = MISSIONS.filter((m) => m.stage === 3 && m.topic_id === topicId)
+  async startChat(studentId, topic) {
+    if (await isAiReady()) {
+      const r = await callAi({ type: 'topic', topic })
+      if (!r.ok) return { attempt: null, message: r.message || SORRY }
+      const attempt = addGenerated(studentId, {
+        stage: 3,
+        title: r.title,
+        subject: r.subject,
+        question: null,
+        sentences: [],
+        suggestions: r.suggestions,
+      })
+      return { attempt, message: null }
+    }
+    const attempt = mutate((db) => {
+      const versions = MISSIONS.filter((m) => m.stage === 3 && m.topic_id === topic)
       const mine = db.attempts.filter((a) => a.student_id === studentId && versions.some((m) => m.id === a.mission_id))
       const open = mine.find((a) => a.current_step !== 'done')
       if (open) return open
       const fresh = versions.filter((m) => !mine.some((a) => a.mission_id === m.id))
       const pool = fresh.length ? fresh : versions
-      const a = newAttempt(newId(), studentId, pool[Math.floor(Math.random() * pool.length)].id, null, now())
+      const mission = pool[Math.floor(Math.random() * pool.length)]
+      const a = newAttempt(newId(), studentId, mission.id, null, now())
+      a.suggestions = mission.segments.map((s) => s.prompt!)
       db.attempts.push(a)
       return a
     })
+    return { attempt, message: null }
   },
   async sendChat(id, text) {
+    const db = read()
+    const a = must(db.attempts.find((x) => x.id === id), '記録')
+    const mission = must(allMissions(db).find((m) => m.id === a.mission_id), '教材')
+    if (mission.generated) {
+      const key = must(db.keys.find((k) => k.mission_id === mission.id), '答え')
+      const r = await callAi({
+        type: 'chat',
+        topic: plain(mission.title),
+        question: text,
+        turns: CHAT_TURNS,
+        history: a.chat.map((c) => {
+          const ans = key.segments.find((s) => s.segment_id === c.segment_id)!
+          return {
+            question: c.text,
+            text: mission.segments.find((s) => s.id === c.segment_id)!.text,
+            is_error: ans.is_error,
+            truth: ans.truth,
+          }
+        }),
+      })
+      if (!r.ok || !r.text) return r.message || SORRY
+      mutate((d) => {
+        const m = d.missions.find((x) => x.id === mission.id)!
+        const at = d.attempts.find((x) => x.id === id)!
+        const segment_id = `${m.id}-s${m.segments.length + 1}`
+        m.segments.push({ id: segment_id, mission_id: m.id, position: m.segments.length + 1, prompt: text, text: r.text })
+        d.keys.find((k) => k.mission_id === m.id)!.segments.push(draftAnswer(segment_id, r))
+        at.chat.push({ segment_id, text })
+        at.suggestions = r.suggestions.slice(0, 3)
+        at.updated_at = now()
+      })
+      if (a.chat.length + 1 >= CHAT_TURNS) void repo.prepareSources(id).catch(() => undefined)
+      return null
+    }
     await thinking()
-    const a = must(read().attempts.find((x) => x.id === id), '記録')
-    const mission = MISSIONS.find((m) => m.id === a.mission_id)!
-    const reply = findReply(mission, text, a.chat.map((c) => c.segment_id))
-    if (!reply) return false
-    patchAttempt(id, (x) => void x.chat.push({ segment_id: reply.id, text }))
-    return true
+    const used = a.chat.map((c) => c.segment_id)
+    const reply = findReply(mission, text, used)
+    if (!reply) return SORRY
+    patchAttempt(id, (x) => {
+      x.chat.push({ segment_id: reply.id, text })
+      x.suggestions = mission.segments.filter((s) => s.id !== reply.id && !used.includes(s.id)).map((s) => s.prompt!)
+    })
+    return null
+  },
+  async prepareSources(id) {
+    const db = read()
+    const a = must(db.attempts.find((x) => x.id === id), '記録')
+    const mission = must(allMissions(db).find((m) => m.id === a.mission_id), '教材')
+    if (mission.sources.length) return
+    // 裏での準備と画面からの呼び出しが重なっても、AIを呼ぶのは1回だけにする
+    const running = preparing.get(mission.id)
+    if (running) return running
+    const job = collectSources(mission.id).finally(() => preparing.delete(mission.id))
+    preparing.set(mission.id, job)
+    return job
   },
   async saveDoubts(id, doubts) {
     patchAttempt(id, (a) => void (a.doubts = doubts))
@@ -318,6 +481,8 @@ export const mockRepository: Repository = {
     }
   },
 }
+
+export const mockRepository = repo
 
 /** デモ専用（Supabase 連携時に削除）：クラスメイトの操作をまねて、授業中のログを少しずつ進める */
 export function startClassroomDemo(): () => void {

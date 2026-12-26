@@ -97,6 +97,7 @@ export function newAttempt(id: string, studentId: string, missionId: string, les
     updated_at: at,
     question: null,
     chat: [],
+    suggestions: [],
     doubts: [],
     source_views: [],
     explanation: null,

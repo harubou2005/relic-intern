@@ -437,6 +437,7 @@ function add(t: Topic, stage: 2 | 3, suffix: string, wrongAt: (i: number) => boo
     id,
     topic_id: t.id,
     stage,
+    generated: false,
     title: t.title,
     subject: t.subject,
     level: stage,
@@ -457,7 +458,7 @@ function add(t: Topic, stage: 2 | 3, suffix: string, wrongAt: (i: number) => boo
       mission_id: id,
       kind: s.kind,
       title: s.title,
-      body: s.body,
+      body: s.body, url: null,
     })),
   })
   AI_ANSWER_KEYS.push({

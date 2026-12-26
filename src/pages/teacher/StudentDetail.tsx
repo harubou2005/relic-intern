@@ -17,7 +17,9 @@ export default function StudentDetail() {
   const s = d.students[i]
   if (!s) return <Empty title="児童が見つかりません">「児童の記録」から選び直してください。</Empty>
 
-  const attempts = d.attempts.filter((a) => a.student_id === s.id).sort((a, b) => b.started_at.localeCompare(a.started_at))
+  const attempts = d.attempts
+    .filter((a) => a.student_id === s.id && d.mission(a.mission_id) && d.key(a.mission_id))
+    .sort((a, b) => b.started_at.localeCompare(a.started_at))
   const prev = d.students[i - 1]
   const next = d.students[i + 1]
 

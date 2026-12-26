@@ -12,9 +12,27 @@ AIの「もっともらしいウソ」を **疑う → 調べる → 説明す�
 | 3 | AIと会話し、どこかに1つまざるまちがいを見つけて調べる | レベル2を1回クリア |
 
 条件は `src/lib/levels.ts` の `NEED` で変えられます。
-レベル2・3の返事は、まだ本物のAIではなく `src/data/mock/aiTopics.ts` の台本です（質問の言葉から話題を選びます）。
+レベル2・3は、APIキーを設定すると本物のAI（Claude）が答えます。キーがないときは `src/data/mock/aiTopics.ts` の台本で動きます。
 
-現在は UI のみの体験版です。データはモックで、ブラウザの localStorage に保存されます。
+## AIにつなぐ
+
+1. [Claude Console](https://platform.claude.com/) でAPIキーを作る（有料。使いすぎを防ぐため、利用額の上限も設定する）
+2. `.env.example` を `.env.local` という名前でコピーし、`ANTHROPIC_API_KEY=` のあとにキーを貼る
+3. `npm run dev` を起動し直す
+
+| 場面 | AIがすること |
+| --- | --- |
+| レベル2の質問 | 3〜4文で答える。約半分の回で、1文だけまちがいをまぜる |
+| レベル3の会話 | 4回答える。2回目以降のどこかで1回まちがえる |
+| 調べる | Web検索で事実を確かめ、実在ページの要約と答え合わせを作る。練習用の架空の投稿も1つ加える |
+
+- 処理は `server/ai.ts`、つなぎこみは `server/vite-plugin.ts`。キーはサーバー側だけで使い、ブラウザには渡さない
+- 健康・安全に関わる話題には、まちがいを入れないよう指示している
+- `/api/ai` は手元の開発用。`npm run build` の成果物には含まれない。公開するときは、ログイン確認と回数制限を付けて Supabase Edge Functions などに置く
+- StackBlitz などの公開プロジェクトにはキーを書かない
+- 使用モデル Claude Opus 5.6 は、送信内容が30日間保存される。児童の入力が外部に送られるため、学校で使う前に規約と個人情報の扱いを確認する
+
+データはモックで、ブラウザの localStorage に保存されます。
 
 ## 動かし方
 
@@ -43,6 +61,7 @@ npm run dev
 | サーバーデータ | TanStack Query 5 |
 | 端末ごとの状態 | Zustand 5（ログイン中の児童、ふりがな、電子黒板モード） |
 | フォント | BIZ UDPゴシック、M PLUS Rounded 1c（アプリに同梱。外部通信なし） |
+| AI | Claude API（`@anthropic-ai/sdk`、Web検索つき） |
 | バックエンド | 今後 Supabase（Auth / Postgres / Realtime） |
 
 ## サイトマップ
@@ -85,7 +104,7 @@ src/
 2. `Repository` を満たす `supabaseRepository` を作り、`data/index.ts` で差し替える（`subscribe` は Realtime の `postgres_changes`）
 3. `store/session.ts` の `studentId` / `teacherSignedIn` / `TEACHER_CLASS_ID` を Supabase Auth のセッションに置き換える
 4. `TeacherLayout.tsx` の `startClassroomDemo` と `resetDemo`、`data/mock/` を外す
-5. 本物のAIにつなぐ場合は、`askQuestion` / `startChat` / `sendChat` から Edge Function を呼び、返事と正解データを `missions` などに保存する（会話は `chat_messages`）。APIキーはブラウザに置かない
+5. `server/ai.ts` の `handleAi` を Edge Function に移し、返事と正解データはサーバー側で `missions` などに保存する（会話は `chat_messages`）
 
 RLS で必ず守ること：
 

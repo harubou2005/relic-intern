@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Send } from 'lucide-react'
 import { R } from '@/components/common/Furigana'
 import { Mottomo } from '@/components/common/Mottomo'
 import { Loading } from '@/components/common/States'
+import { PrivacyNote } from '@/components/student/PrivacyNote'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/form-controls'
 import { useMissions, useRepo, useStudentAttempts } from '@/hooks/queries'
@@ -19,19 +20,23 @@ export default function Ask() {
   const ask = useRepo('askQuestion')
   const navigate = useNavigate()
   const [text, setText] = useState('')
-  const [lost, setLost] = useState(false)
+  const [lost, setLost] = useState<string | null>(null)
   if (!missions || !attempts) return <Loading />
   if (!levelProgress(attempts, missions).level2) return <Navigate to="/play" replace />
 
-  const level2 = missions.filter((m) => m.stage === 2)
+  const level2 = missions.filter((m) => m.stage === 2 && !m.generated)
   const topics = level2.filter((m, i) => level2.findIndex((x) => x.topic_id === m.topic_id) === i)
   const open = attempts.find((a) => a.question && a.current_step !== 'done')
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
-    const attempt = await ask.mutateAsync([studentId, text.trim()])
-    if (attempt) navigate(`/play/${attempt.mission_id}`)
-    else setLost(true)
+    try {
+      const { attempt, message } = await ask.mutateAsync([studentId, text.trim()])
+      if (attempt) navigate(`/play/${attempt.mission_id}`)
+      else setLost(message)
+    } catch {
+      // 失敗は useRepo が知らせる。書いた質問は残しておく
+    }
   }
 
   return (
@@ -70,16 +75,17 @@ export default function Ask() {
           value={text}
           onChange={(e) => {
             setText(e.target.value)
-            setLost(false)
+            setLost(null)
           }}
           maxLength={80}
           aria-describedby="question-help"
           className="mt-2 border-2 text-lg"
         />
+        <PrivacyNote />
         <div id="question-help" aria-live="polite">
           {lost && (
             <p className="mt-2 rounded-xl bg-doubt-soft px-4 py-3 font-bold leading-loose text-doubt-deep">
-              <R>{'ごめんなさい、その{話題|わだい}はまだ{答|こた}えられません。{下|した}の{話題|わだい}で{質問|しつもん}してみてね。'}</R>
+              <R>{lost}</R>
             </p>
           )}
         </div>
@@ -93,7 +99,7 @@ export default function Ask() {
               variant="paper"
               onClick={() => {
                 setText(plain(m.question))
-                setLost(false)
+                setLost(null)
               }}
             >
               <span>

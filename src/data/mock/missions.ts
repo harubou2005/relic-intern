@@ -124,13 +124,14 @@ const QUIZ_MISSIONS: Mission[] = RAW.map((r) => ({
   id: r.id,
   topic_id: r.id,
   stage: 1,
+  generated: false,
   title: r.title,
   subject: r.subject,
   level: r.level,
   aim: r.aim,
   question: r.question,
   segments: r.segments.map((s, i) => ({ id: `${r.id}-s${i + 1}`, mission_id: r.id, position: i + 1, prompt: null, text: s.text })),
-  sources: r.sources.map((s, i) => ({ id: `${r.id}-r${i + 1}`, mission_id: r.id, kind: s.kind, title: s.title, body: s.body })),
+  sources: r.sources.map((s, i) => ({ id: `${r.id}-r${i + 1}`, mission_id: r.id, kind: s.kind, title: s.title, body: s.body, url: null })),
 }))
 
 const QUIZ_KEYS: AnswerKey[] = RAW.map((r) => ({

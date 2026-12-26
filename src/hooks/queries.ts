@@ -8,6 +8,8 @@ export const useClassInfo = (classId: string | null) =>
   useQuery({ queryKey: ['class', classId], queryFn: () => repository.getClass(classId!), enabled: !!classId })
 export const useStudents = (classId: string | null) =>
   useQuery({ queryKey: ['students', classId], queryFn: () => repository.listStudents(classId!), enabled: !!classId })
+export const useAiReady = () =>
+  useQuery({ queryKey: ['ai-ready'], queryFn: repository.isAiReady, staleTime: Infinity })
 export const useMissions = () =>
   useQuery({ queryKey: ['missions'], queryFn: repository.listMissions, staleTime: Infinity })
 /** 正解データ。児童画面では提出後（enabled）になってから読み込む */
@@ -34,6 +36,9 @@ export function useLiveSync() {
   useEffect(
     () =>
       repository.subscribe(() => {
+        // 記録が指す教材を先に読み直す
+        void qc.invalidateQueries({ queryKey: ['missions'] })
+        void qc.invalidateQueries({ queryKey: ['answer-keys'] })
         void qc.invalidateQueries({ queryKey: ['attempts'] })
         void qc.invalidateQueries({ queryKey: ['lessons'] })
       }),
@@ -55,6 +60,7 @@ export function useRepo<K extends Method>(method: K) {
       >,
     onSuccess: async () => {
       await Promise.all([
+        qc.invalidateQueries({ queryKey: ['missions'] }),
         qc.invalidateQueries({ queryKey: ['attempts'] }),
         qc.invalidateQueries({ queryKey: ['lessons'] }),
       ])

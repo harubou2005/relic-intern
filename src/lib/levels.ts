@@ -1,5 +1,8 @@
 import type { Attempt, Mission } from '@/types/domain'
 
+/** レベル3で会話する回数 */
+export const CHAT_TURNS = 4
+
 /** つぎのレベルに進むために必要なクリア数 */
 export const NEED = { level2: 2, level3: 1 }
 

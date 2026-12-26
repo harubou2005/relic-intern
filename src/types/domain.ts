@@ -51,6 +51,8 @@ export interface MissionSource {
   kind: SourceKind
   title: string
   body: string
+  /** 実在するページのURL。教材用に書いた資料は null */
+  url: string | null
 }
 
 /** missions：text 系は {漢字|かんじ} 形式のふりがな記法を含む */
@@ -62,6 +64,8 @@ export interface Mission {
   stage: 1 | 2 | 3
   /** 同じ話題で内容がちがう版をまとめるID */
   topic_id: string
+  /** 児童の入力からAIが作ったもの */
+  generated: boolean
   /** 問題のむずかしさ */
   level: 1 | 2 | 3
   aim: string
@@ -152,6 +156,8 @@ export interface Attempt {
   /** レベル2で児童が入力した質問 */
   question: string | null
   chat: ChatTurn[]
+  /** レベル3：次に聞ける質問の例 */
+  suggestions: string[]
   doubts: Doubt[]
   source_views: SourceView[]
   explanation: Explanation | null

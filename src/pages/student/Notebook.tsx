@@ -12,7 +12,7 @@ export default function Notebook() {
   const { data: missions } = useMissions()
   const { data: attempts } = useStudentAttempts(studentId)
   if (!missions || !attempts) return <Loading />
-  const done = attempts.filter((a) => a.current_step === 'done')
+  const done = attempts.filter((a) => a.current_step === 'done' && missions.some((m) => m.id === a.mission_id))
 
   return (
     <div className="mx-auto max-w-3xl">

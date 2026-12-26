@@ -1,6 +1,7 @@
-import { useState } from 'react'
-import { ArrowLeft, ArrowRight, Book, Check, Landmark, MessageCircle, UserRound } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowLeft, ArrowRight, Book, Check, ExternalLink, Landmark, MessageCircle, UserRound } from 'lucide-react'
 import { R } from '@/components/common/Furigana'
+import { Mottomo } from '@/components/common/Mottomo'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -18,6 +19,13 @@ export function ResearchStep({ mission, attempt }: { mission: Mission; attempt: 
   const view = useRepo('recordSourceView')
   const setStep = useRepo('setStep')
 
+  const prepare = useRepo('prepareSources')
+  const { mutate: prepareSources } = prepare
+  const empty = mission.sources.length === 0
+  useEffect(() => {
+    if (empty) prepareSources([attempt.id])
+  }, [empty, attempt.id, prepareSources])
+
   const seen = new Set(attempt.source_views.map((v) => v.source_id))
   const read = mission.sources.filter((s) => seen.has(s.id))
   const left = doubts.filter((d) => !d.verdict || !d.evidence_source_id).length
@@ -26,6 +34,32 @@ export function ResearchStep({ mission, attempt }: { mission: Mission; attempt: 
     const next = doubts.map((d) => (d.segment_id === id ? { ...d, ...p } : d))
     setDoubts(next)
     save.mutate([attempt.id, next])
+  }
+
+  if (empty) {
+    return (
+      <div className="mx-auto max-w-xl rounded-3xl border-2 border-ink/15 bg-white p-8 text-center" aria-live="polite">
+        <Mottomo mood="happy" className="mx-auto w-28" />
+        <p className="mt-4 font-round text-xl font-extrabold leading-loose">
+          <R>
+            {prepare.isError
+              ? '{資料|しりょう}を{集|あつ}められませんでした'
+              : 'インターネットで{資料|しりょう}を{集|あつ}めています…'}
+          </R>
+        </p>
+        {prepare.isError ? (
+          <Button variant="research" size="xl" className="mt-4" onClick={() => prepareSources([attempt.id])}>
+            <span>
+              <R>{'もう{一度|いちど}{集|あつ}める'}</R>
+            </span>
+          </Button>
+        ) : (
+          <p className="leading-loose">
+            <R>{'1{分|ぷん}くらいかかることがあるよ。どこをたしかめたいか、{考|かんが}えておこう。'}</R>
+          </p>
+        )}
+      </div>
+    )
   }
 
   return (
@@ -179,7 +213,23 @@ export function ResearchStep({ mission, attempt }: { mission: Mission; attempt: 
             <p className="font-bold leading-loose">
               <R>{'{考|かんが}えてみよう：これは、だれが、いつ{書|か}いたもの？'}</R>
             </p>
-            <p className="text-xs text-muted-foreground">授業用に要点をまとめた資料です。</p>
+            {open.url ? (
+              <a
+                href={open.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-2 font-bold text-research-deep underline underline-offset-4"
+              >
+                <ExternalLink className="size-4 shrink-0" />
+                <span>
+                  <R>{'もとのページを{見|み}る'}</R>（{new URL(open.url).hostname}）
+                </span>
+              </a>
+            ) : (
+              <p className="text-sm leading-relaxed">
+                {mission.generated ? '練習用に作った投稿の例です。もとのページはありません。' : '授業用に要点をまとめた資料です。'}
+              </p>
+            )}
             <DialogClose asChild>
               <Button variant="research" size="xl">
                 <span>

@@ -6,7 +6,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/form-controls'
 import { useRepo } from '@/hooks/queries'
 import { plain } from '@/lib/furigana'
+import { CHAT_TURNS } from '@/lib/levels'
 import type { Attempt, Mission } from '@/types/domain'
+import { PrivacyNote } from './PrivacyNote'
 import { DoubtCard, useDoubtDrafts } from './DoubtCard'
 
 /** レベル3：AIと会話しながら、あやしい返事にふせんをはる */
@@ -16,12 +18,11 @@ export function ChatStep({ mission, attempt }: { mission: Mission; attempt: Atte
   const setStep = useRepo('setStep')
   const [text, setText] = useState('')
   const [pending, setPending] = useState<string | null>(null)
-  const [lost, setLost] = useState(false)
+  const [lost, setLost] = useState<string | null>(null)
   const end = useRef<HTMLDivElement>(null)
 
-  const used = attempt.chat.map((c) => c.segment_id)
-  const rest = mission.segments.filter((s) => !used.includes(s.id))
   const count = attempt.chat.length
+  const rest = Math.max(0, CHAT_TURNS - count)
 
   useEffect(() => {
     if (pending || count) end.current?.scrollIntoView({ block: 'end' })
@@ -31,10 +32,12 @@ export function ChatStep({ mission, attempt }: { mission: Mission; attempt: Atte
     const t = message.trim()
     if (!t || send.isPending) return
     setPending(t)
-    setLost(false)
+    setLost(null)
     setText('')
     try {
-      setLost(!(await send.mutateAsync([attempt.id, t])))
+      setLost(await send.mutateAsync([attempt.id, t]))
+    } catch {
+      setText(t) // 失敗したら、書いた質問を残しておく
     } finally {
       setPending(null)
     }
@@ -56,7 +59,7 @@ export function ChatStep({ mission, attempt }: { mission: Mission; attempt: Atte
         </p>
       </div>
       <p className="mt-2 rounded-2xl bg-sun px-5 py-3 font-bold leading-loose">
-        <R>{'{会話|かいわ}のどこかで、モットモは1つまちがえるよ。あやしい{返事|へんじ}をタップして、ふせんをはろう。'}</R>
+        <R>{'{会話|かいわ}のどこかで、モットモはまちがえることがあるよ。あやしい{返事|へんじ}をタップして、ふせんをはろう。'}</R>
       </p>
 
       <ul className="mt-5 grid gap-4" aria-live="polite">
@@ -86,21 +89,21 @@ export function ChatStep({ mission, attempt }: { mission: Mission; attempt: Atte
         )}
         {lost && (
           <li className="rounded-2xl border-2 border-ink/15 bg-white px-4 py-3 leading-loose">
-            <R>{'それはまだ{答|こた}えられません。{下|した}のボタンから{聞|き}いてみてね。'}</R>
+            <R>{lost}</R>
           </li>
         )}
       </ul>
 
-      {rest.length > 0 && (
+      {rest > 0 && (
         <div className="mt-6 rounded-3xl border-4 border-ink bg-white p-4 sm:p-5">
           <p className="font-bold leading-loose">
-            <R>{`あと${rest.length}つ{聞|き}いてみよう`}</R>
+            <R>{`あと${rest}つ{聞|き}いてみよう`}</R>
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {rest.map((s) => (
-              <Button key={s.id} variant="paper" disabled={!!pending} onClick={() => say(plain(s.prompt!))}>
+            {attempt.suggestions.map((s) => (
+              <Button key={s} variant="paper" disabled={!!pending} onClick={() => say(plain(s))}>
                 <span>
-                  <R>{s.prompt!}</R>
+                  <R>{s}</R>
                 </span>
               </Button>
             ))}
@@ -118,12 +121,13 @@ export function ChatStep({ mission, attempt }: { mission: Mission; attempt: Atte
               <Send />
             </Button>
           </form>
+          <PrivacyNote />
         </div>
       )}
 
       <div className="mt-5 flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
         <p className="font-bold leading-loose">
-          {rest.length > 0 ? (
+          {rest > 0 ? (
             <R>{'ぜんぶ{聞|き}いたら、{調|しら}べに{行|い}けるよ'}</R>
           ) : drafts.length === 0 ? (
             <R>{'まちがいはどれかな？ {読|よ}み{返|かえ}してふせんをはろう'}</R>
@@ -137,7 +141,7 @@ export function ChatStep({ mission, attempt }: { mission: Mission; attempt: Atte
           variant="doubt"
           size="xl"
           className="w-full sm:w-auto"
-          disabled={rest.length > 0 || !ready || saving || setStep.isPending}
+          disabled={rest > 0 || !ready || saving || setStep.isPending}
           onClick={() => setStep.mutate([attempt.id, 'research'])}
         >
           <span>
