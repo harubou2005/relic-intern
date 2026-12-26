@@ -65,6 +65,6 @@ export function useRepo<K extends Method>(method: K) {
         qc.invalidateQueries({ queryKey: ['lessons'] }),
       ])
     },
-    onError: () => toast.error('保存できませんでした。もう一度ためしてください。'),
+    onError: () => toast.error('うまくいきませんでした。もう一度ためしてください。'),
   })
 }
