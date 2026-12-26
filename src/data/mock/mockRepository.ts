@@ -158,6 +158,8 @@ const thinking = () => new Promise((r) => setTimeout(r, 900))
 const newestFirst = (a: Attempt, b: Attempt) => b.started_at.localeCompare(a.started_at)
 
 const SORRY = 'ごめんなさい、それはまだ{答|こた}えられません。{下|した}の{例|れい}から{聞|き}いてみてね。'
+const ONLY_EXAMPLES =
+  '{今|いま}はおためし{版|ばん}なので、{下|した}の{例|れい}と{同|おな}じような{質問|しつもん}にだけ{答|こた}えられます。{例|れい}からえらんでみてね。'
 const allMissions = (db: Db) => [...MISSIONS, ...db.missions]
 const preparing = new Map<string, Promise<void>>()
 
@@ -341,7 +343,7 @@ const repo: Repository = {
     }
     await thinking()
     const topic = findAskTopic(question)
-    if (!topic) return { attempt: null, message: SORRY }
+    if (!topic) return { attempt: null, message: ONLY_EXAMPLES }
     const attempt = mutate((db) => {
       const seen = db.attempts.filter((a) => a.student_id === studentId).map((a) => a.mission_id)
       const versions = MISSIONS.filter((m) => m.stage === 2 && m.topic_id === topic)

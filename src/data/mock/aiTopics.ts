@@ -20,6 +20,8 @@ interface Topic {
   subject: string
   question: string
   keywords: string[]
+  /** レベル2：台本が答えられる内容。keywords と両方合うときだけ答える */
+  about?: string[]
   lines: Line[]
   sources: { kind: SourceKind; title: string; body: string; reliable: boolean; note: string }[]
 }
@@ -33,7 +35,8 @@ const ASK_TOPICS: Topic[] = [
     title: '{月|つき}のこと',
     subject: '理科',
     question: '{月|つき}はどうして{光|ひか}るの？',
-    keywords: ['つき', '月は', '月っ', '月の', '月が', '月を', '月に', 'お月', 'クレーター'],
+    keywords: ['つき', '月は', '月っ', '月の', '月が', '月を', '月に', 'お月'],
+    about: ['光', 'ひか', '明る', 'あかる', 'クレーター', '表面', '回', 'まわ'],
     lines: [
       {
         right:
@@ -78,6 +81,7 @@ const ASK_TOPICS: Topic[] = [
     subject: '理科',
     question: 'きょうりゅうと{人間|にんげん}はいっしょにいたの？',
     keywords: ['きょうりゅう', '恐竜', 'キョウリュウ', 'ティラノ'],
+    about: ['人間', 'にんげん', '人と', '人類', '肉', '食', 'たべ', '鳥', 'とり', 'ほろ', '絶滅', '進化'],
     lines: [
       { right: 'ティラノサウルスは、{肉|にく}を{食|た}べるきょうりゅうでした。' },
       { right: '{今|いま}の{鳥|とり}は、きょうりゅうのなかまから{進化|しんか}したと{考|かんが}えられています。' },
@@ -116,7 +120,8 @@ const ASK_TOPICS: Topic[] = [
     title: '{新幹線|しんかんせん}のこと',
     subject: '社会',
     question: '{新幹線|しんかんせん}はいつできたの？',
-    keywords: ['新幹線', 'しんかんせん', '電車', 'でんしゃ'],
+    keywords: ['新幹線', 'しんかんせん'],
+    about: ['いつ', '何年', '速', 'はや', '時速', '何キロ'],
     lines: [
       {
         right:
@@ -162,7 +167,8 @@ const ASK_TOPICS: Topic[] = [
     title: 'ねこのこと',
     subject: '理科・安全',
     question: 'ねこにチョコをあげてもいい？',
-    keywords: ['ねこ', '猫', 'ネコ', 'チョコ'],
+    keywords: ['ねこ', '猫', 'ネコ'],
+    about: ['チョコ', '甘', 'あまい', '暗', 'くらい', '夜'],
     lines: [
       { right: 'ねこは、{暗|くら}いところでもよくものが{見|み}えます。' },
       { right: 'ねこは、あまい{味|あじ}をほとんど{感|かん}じません。' },
@@ -201,7 +207,8 @@ const ASK_TOPICS: Topic[] = [
     title: '{都道府県|とどうふけん}のこと',
     subject: '社会',
     question: '{日本|にほん}に{都道府県|とどうふけん}はいくつある？',
-    keywords: ['都道府県', 'とどうふけん', '北海道', '県', '日本'],
+    keywords: ['都道府県', 'とどうふけん', '県'],
+    about: ['いくつ', '何個', '面積', '大き', '小さ', '広', 'せま', '海'],
     lines: [
       { right: '{日本|にほん}には、47の{都道府県|とどうふけん}があります。' },
       { right: '{面積|めんせき}がいちばん{大|おお}きいのは、{北海道|ほっかいどう}です。' },
@@ -481,7 +488,7 @@ for (const t of ASK_TOPICS) {
 for (const t of CHAT_TOPICS) t.lines.forEach((_, n) => add(t, 3, `ng${n + 1}`, (i) => i === n))
 
 const hit = (text: string, words: string[] = []) => words.some((w) => text.includes(w))
-export const findAskTopic = (text: string) => ASK_TOPICS.find((t) => hit(text, t.keywords))?.id ?? null
+export const findAskTopic = (text: string) => ASK_TOPICS.find((t) => hit(text, t.keywords) && hit(text, t.about))?.id ?? null
 
 /** 会話の入力から、返事に使う文を選ぶ。まだ話していない文だけが対象 */
 export function findReply(mission: Mission, text: string, used: string[]) {

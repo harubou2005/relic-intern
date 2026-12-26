@@ -162,7 +162,7 @@ const handlers: Handlers = {
       Math.random() < 0.5
         ? 'すべて正しい内容にし、is_error はすべて false にする。'
         : 'どれか1文だけをまちがいにして is_error を true にし、ほかは正しい内容にする。まちがいの位置は毎回変える。'
-    return structured(client, askSchema, `児童の質問：${quote(question)}\n\nモットモの答えを3〜4文で作ってください。1文に書く事実は1つにします。${order}`)
+    return structured(client, askSchema, `児童の質問：${quote(question)}\n\nモットモの答えを3〜4文で作ってください。1文目で質問に直接答え、残りの文も質問に関係する内容にします。質問の前提がまちがっているとき（例：「太陽は西からのぼる？」）は、それに合わせず、下の指示にそって答えます。1文に書く事実は1つにします。${order}`)
   },
   async topic(client, { topic }) {
     return structured(client, topicSchema, `児童がモットモと話したい話題：${quote(topic)}\n\nこの話題で会話を始めるための、題名と質問の例を作ってください。`)

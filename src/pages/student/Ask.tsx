@@ -7,7 +7,7 @@ import { Loading } from '@/components/common/States'
 import { PrivacyNote } from '@/components/student/PrivacyNote'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/form-controls'
-import { useMissions, useRepo, useStudentAttempts } from '@/hooks/queries'
+import { useAiReady, useMissions, useRepo, useStudentAttempts } from '@/hooks/queries'
 import { plain } from '@/lib/furigana'
 import { levelProgress } from '@/lib/levels'
 import { useSession } from '@/store/session'
@@ -17,6 +17,7 @@ export default function Ask() {
   const studentId = useSession((s) => s.studentId)!
   const { data: missions } = useMissions()
   const { data: attempts } = useStudentAttempts(studentId)
+  const { data: ai } = useAiReady()
   const ask = useRepo('askQuestion')
   const navigate = useNavigate()
   const [text, setText] = useState('')
@@ -90,7 +91,11 @@ export default function Ask() {
           )}
         </div>
         <p className="mt-4 font-bold leading-loose">
-          <R>{'{質問|しつもん}の{例|れい}（{自分|じぶん}で{書|か}きかえてもいいよ）'}</R>
+          <R>
+            {ai === false
+              ? 'おためし{版|ばん}で{答|こた}えられる{質問|しつもん}（{近|ちか}い{質問|しつもん}でもいいよ）'
+              : '{質問|しつもん}の{例|れい}（{自分|じぶん}で{書|か}きかえてもいいよ）'}
+          </R>
         </p>
         <div className="mt-1 flex flex-wrap gap-2">
           {topics.map((m) => (
